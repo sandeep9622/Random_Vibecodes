@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Matrix Rain - High Density & Multi-Color</title>
+<title>Matrix Rain - Adjustable Density & Multi-Color</title>
 <style>
 html, body {
     margin: 0;
@@ -36,13 +36,16 @@ input[type=range] {
 
 <div id="controls">
     <label>Speed: <span id="speedVal">5</span>
-        <input type="range" id="speed" min="0.1" max="20" value="5" step="0.1">
+        <input type="range" id="speed" min="0" max="20" value="5">
     </label>
     <label>Font Size: <span id="fontSizeVal">16</span>
         <input type="range" id="fontSize" min="8" max="32" value="16">
     </label>
     <label>Color Variety: <span id="colorCountVal">0</span>
         <input type="range" id="colorCount" min="0" max="10" value="0">
+    </label>
+    <label>Density: <span id="densityVal">20</span>
+        <input type="range" id="density" min="1" max="50" value="20">
     </label>
 </div>
 
@@ -56,6 +59,7 @@ let height = canvas.height = window.innerHeight;
 let fontSize = parseInt(document.getElementById('fontSize').value);
 let speedSlider = parseFloat(document.getElementById('speed').value);
 let colorCount = parseInt(document.getElementById('colorCount').value);
+let dropsPerColumn = parseInt(document.getElementById('density').value);
 
 // Matrix characters
 const chars = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズヅブプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -64,9 +68,6 @@ const chars = 'アァカサタナハマヤャラワガザダバパイィキシ�
 const baseColors = ['#00ff00','#ff0000','#0000ff','#ffff00','#00ffff','#ff00ff','#ffffff'];
 
 let columns = Math.floor(width / fontSize);
-
-// Multiple drops per column for density
-let dropsPerColumn = 5;
 let drops = [];
 
 // Initialize drops
@@ -92,7 +93,6 @@ function getRandomColor() {
 
 // Map slider to slow speed
 function getDropSpeed() {
-    // scale factor for perceptibly slow default
     return speedSlider * 0.3;
 }
 
@@ -104,7 +104,7 @@ function draw() {
     ctx.font = `${fontSize}px monospace`;
 
     for (let drop of drops) {
-        const text = chars.charAt(Math.floor(Math.random() * chars.length * 0.5));
+        const text = chars.charAt(Math.floor(Math.random() * chars.length));
         ctx.fillStyle = drop.color;
         ctx.fillText(text, drop.x, drop.y);
 
@@ -142,10 +142,15 @@ document.getElementById('fontSize').addEventListener('input', e => {
 document.getElementById('colorCount').addEventListener('input', e => {
     colorCount = parseInt(e.target.value);
     document.getElementById('colorCountVal').innerText = colorCount;
-    // Update colors immediately
     for (let drop of drops) {
         drop.color = getRandomColor();
     }
+});
+
+document.getElementById('density').addEventListener('input', e => {
+    dropsPerColumn = parseInt(e.target.value);
+    document.getElementById('densityVal').innerText = dropsPerColumn;
+    initDrops();
 });
 
 // Initialize
