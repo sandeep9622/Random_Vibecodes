@@ -2,47 +2,47 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Matrix Digital Rain</title>
+<title>Matrix Digital Rain - Adjustable Colors & Speed</title>
 <style>
-    html, body {
-        margin: 0;
-        padding: 0;
-        background: black;
-        overflow: hidden;
-        height: 100%;
-        font-family: monospace;
-        color: #00ff00;
-    }
-    #controls {
-        position: fixed;
-        top: 10px;
-        left: 10px;
-        background: rgba(0,0,0,0.6);
-        padding: 12px;
-        border-radius: 10px;
-        z-index: 100;
-    }
-    #controls label {
-        display: block;
-        margin: 5px 0;
-    }
-    input[type=range], input[type=color] {
-        width: 150px;
-    }
+html, body {
+    margin: 0;
+    padding: 0;
+    background: black;
+    overflow: hidden;
+    height: 100%;
+    font-family: monospace;
+}
+#controls {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: rgba(0,0,0,0.6);
+    padding: 12px;
+    border-radius: 10px;
+    z-index: 100;
+    color: white;
+}
+#controls label {
+    display: block;
+    margin: 5px 0;
+}
+input[type=range] {
+    width: 150px;
+}
 </style>
 </head>
 <body>
 <canvas id="matrixCanvas"></canvas>
 
 <div id="controls">
-    <label>Speed: <span id="speedVal">4</span>
-        <input type="range" id="speed" min="1" max="20" value="4">
+    <label>Speed: <span id="speedVal">5</span>
+        <input type="range" id="speed" min="0.1" max="20" value="5" step="0.1">
     </label>
     <label>Font Size: <span id="fontSizeVal">16</span>
         <input type="range" id="fontSize" min="8" max="32" value="16">
     </label>
-    <label>Color:
-        <input type="color" id="color" value="#00ff00">
+    <label>Color Count: <span id="colorCountVal">1</span>
+        <input type="range" id="colorCount" min="0" max="10" value="1">
     </label>
 </div>
 
@@ -53,42 +53,59 @@ const ctx = canvas.getContext('2d');
 let width = canvas.width = window.innerWidth;
 let height = canvas.height = window.innerHeight;
 
-let speed = parseInt(document.getElementById('speed').value);
 let fontSize = parseInt(document.getElementById('fontSize').value);
-let color = document.getElementById('color').value;
+let speedSlider = parseFloat(document.getElementById('speed').value); // slider 0.1-20
+let colorCount = parseInt(document.getElementById('colorCount').value);
 
-const columns = Math.floor(width / fontSize);
-const drops = new Array(columns).fill(0);
+const chars = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズヅブプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const baseColors = ['#00ff00','#00cc00','#00aa00','#55ff55','#55cc55','#55aa55','#99ff99','#99cc99','#99aa99','#ccffcc'];
 
-// Handle resize
+let columns = Math.floor(width / fontSize);
+let drops = new Array(columns).fill(0);
+let columnColors = new Array(columns).fill(baseColors[0]);
+
 window.addEventListener('resize', () => {
     width = canvas.width = window.innerWidth;
     height = canvas.height = window.innerHeight;
+    columns = Math.floor(width / fontSize);
     initDrops();
 });
 
+// Initialize drops and assign colors
 function initDrops() {
-    for (let i = 0; i < columns; i++) drops[i] = Math.random() * height / fontSize;
+    drops = new Array(columns).fill(0);
+    columnColors = new Array(columns).fill(baseColors[0]);
+    for (let i = 0; i < columns; i++) {
+        drops[i] = Math.random() * height / fontSize;
+        columnColors[i] = baseColors[Math.floor(Math.random() * Math.min(colorCount || 1, baseColors.length))];
+    }
 }
 
-// Characters to display
-const chars = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズヅブプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+// Function to get drop speed per frame
+function getDropSpeed() {
+    // default perceived speed ~ 1–60 char/sec
+    // We map slider (0.1–20) to actual increment per frame
+    // 5 on slider = current speed in old version (~1)
+    return speedSlider * 0.2; // tweak factor to get slower default
+}
 
 function draw() {
-    // Fade effect
     ctx.fillStyle = 'rgba(0,0,0,0.05)';
     ctx.fillRect(0,0,width,height);
 
-    ctx.fillStyle = color;
     ctx.font = `${fontSize}px monospace`;
 
-    for (let i = 0; i < drops.length; i++) {
+    for (let i = 0; i < columns; i++) {
         const text = chars.charAt(Math.floor(Math.random() * chars.length));
+        ctx.fillStyle = columnColors[i];
         ctx.fillText(text, i * fontSize, drops[i] * fontSize);
 
-        drops[i] += 1;
+        drops[i] += getDropSpeed();
         if (drops[i] * fontSize > height && Math.random() > 0.975) {
             drops[i] = 0;
+            // Assign new random color based on slider
+            const colorIndex = Math.floor(Math.random() * Math.min(colorCount || 1, baseColors.length));
+            columnColors[i] = baseColors[colorIndex];
         }
     }
 
@@ -96,17 +113,26 @@ function draw() {
 }
 
 // Controls
-document.getElementById('speed').addEventListener('input', (e) => {
-    speed = parseInt(e.target.value);
-    document.getElementById('speedVal').innerText = speed;
+document.getElementById('speed').addEventListener('input', e => {
+    speedSlider = parseFloat(e.target.value);
+    document.getElementById('speedVal').innerText = speedSlider;
 });
-document.getElementById('fontSize').addEventListener('input', (e) => {
+
+document.getElementById('fontSize').addEventListener('input', e => {
     fontSize = parseInt(e.target.value);
     document.getElementById('fontSizeVal').innerText = fontSize;
+    columns = Math.floor(width / fontSize);
     initDrops();
 });
-document.getElementById('color').addEventListener('input', (e) => {
-    color = e.target.value;
+
+document.getElementById('colorCount').addEventListener('input', e => {
+    colorCount = parseInt(e.target.value);
+    document.getElementById('colorCountVal').innerText = colorCount;
+    // update all columns immediately
+    for (let i = 0; i < columns; i++) {
+        const colorIndex = Math.floor(Math.random() * Math.min(colorCount || 1, baseColors.length));
+        columnColors[i] = baseColors[colorIndex];
+    }
 });
 
 // Initialize
