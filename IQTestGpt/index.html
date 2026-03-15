@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CogniQ - Intelligence Assessment</title>
+<style>
+/* ----------------- Reset & Base ----------------- */
+* { margin:0; padding:0; box-sizing:border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif; }
+body { background: #0f0f1a; color: #fff; overflow-x: hidden; }
+button { cursor:pointer; border:none; outline:none; }
+
+/* ----------------- Glassmorphism Card ----------------- */
+.card {
+  background: rgba(26,26,46,0.7);
+  backdrop-filter: blur(12px);
+  border-radius: 16px;
+  padding: 2rem;
+  margin: 2rem auto;
+  max-width: 600px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  transition: all 0.4s ease;
+}
+.card h1, .card h2 { text-align: center; margin-bottom: 1rem; }
+.card button { 
+  background: linear-gradient(135deg,#4fc3f7,#7c4dff);
+  color:#fff; padding:0.8rem 1.5rem; border-radius:8px; font-size:1rem;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+.card button:hover { transform: scale(1.05); box-shadow:0 0 20px #7c4dff; }
+
+/* ----------------- Progress & Timer ----------------- */
+#progress-container { width: 100%; background:#1a1a2e; height: 12px; border-radius:6px; overflow:hidden; margin-bottom:1rem; }
+#progress { height:100%; width:0%; background:#4fc3f7; transition: width 0.3s; }
+
+#timer { position:absolute; top:1rem; right:1rem; font-weight:bold; font-size:1.2rem; transition: color 0.3s; }
+
+/* ----------------- Question ----------------- */
+#question-number { margin-bottom:0.5rem; font-weight:bold; text-align:right; }
+#question-text { font-size:1.2rem; margin-bottom:1.5rem; }
+.options { display:flex; flex-direction:column; gap:1rem; }
+.option {
+  background: rgba(79,195,247,0.2);
+  padding:0.8rem 1rem;
+  border-radius:10px;
+  cursor:pointer;
+  position:relative;
+  transition: all 0.3s;
+}
+.option.selected { background:#4fc3f7; color:#0f0f1a; }
+.option::after {
+  content:"";
+  position:absolute;
+  left:50%; top:50%;
+  transform:translate(-50%,-50%) scale(0);
+  width:100%; height:100%; background:rgba(255,255,255,0.2); border-radius:10px;
+  transition: transform 0.4s;
+}
+.option.selected::after { transform:translate(-50%,-50%) scale(1); }
+
+/* ----------------- Results ----------------- */
+#results { text-align:center; }
+#iq-score { font-size:4rem; margin:1rem 0; }
+.bar-chart { display:flex; justify-content:space-around; margin-top:2rem; }
+.bar { width:18%; background:#4fc3f7; border-radius:8px; display:flex; flex-direction:column-reverse; align-items:center; transition: height 1s ease; }
+.bar span { margin-top:0.5rem; font-size:0.8rem; }
+
+/* ----------------- Bell Curve ----------------- */
+#bell-curve { width:100%; max-width:600px; margin:2rem auto; height:200px; }
+
+/* ----------------- Animations ----------------- */
+.fade-in { animation:fadeIn 0.5s forwards; opacity:0; }
+@keyframes fadeIn { to { opacity:1; } }
+@keyframes pulse { 0% { transform:scale(1);} 50%{transform:scale(1.1);}100%{transform:scale(1);} }
+
+/* ----------------- Responsive ----------------- */
+@media(max-width:600px){ .card { margin:1rem; padding:1rem; } #iq-score{ font-size:3rem; } }
+</style>
+</head>
+<body>
+
+<div id="timer">20:00</div>
+
+<div id="app">
+  <!-- Welcome Screen -->
+  <div id="welcome" class="card fade-in">
+    <h1>CogniQ - Intelligence Assessment</h1>
+    <p>Test your intelligence with 25 challenging questions across multiple domains.</p>
+    <p><strong>Rules:</strong> 25 questions, 20 minutes, no going back.</p>
+    <button id="start-btn">Begin Test</button>
+    <p style="font-size:0.8rem;margin-top:1rem;color:#aaa;">For entertainment purposes only.</p>
+  </div>
+
+  <!-- Quiz Screen -->
+  <div id="quiz" class="card fade-in" style="display:none;">
+    <div id="progress-container"><div id="progress"></div></div>
+    <div id="question-number"></div>
+    <div id="question-text"></div>
+    <div class="options"></div>
+    <button id="next-btn" style="display:none;margin-top:1rem;">Next</button>
+  </div>
+
+  <!-- Results Screen -->
+  <div id="results" class="card fade-in" style="display:none;">
+    <h2>Your IQ Score</h2>
+    <div id="iq-score">0</div>
+    <div id="iq-label"></div>
+    <svg id="bell-curve"></svg>
+    <div class="bar-chart"></div>
+    <p id="percentile"></p>
+    <p id="time-taken"></p>
+    <p id="correct-count"></p>
+    <p id="interpretation"></p>
+    <button id="retake-btn">Retake Test</button>
+  </div>
+</div>
+
+<script>
+// ----------------- QUESTION BANK -----------------
+const questions = [
+  // Pattern Recognition
+  {id:1,category:"pattern",difficulty:"medium",question:"🔴 🔵 🔴 🔴 🔵 🔴 🔴 🔴 🔵 ?",options:["🔴","🔵","🟢","🟡"],correct:1,points:5},
+  {id:2,category:"pattern",difficulty:"hard",question:"▲ ▼ ▲ ▲ ▼ ▲ ▲ ▲ ▼ ?",options:["▲","▼","■","●"],correct:1,points:8},
+  {id:3,category:"pattern",difficulty:"easy",question:"★ ☆ ★ ★ ☆ ★ ?",options:["★","☆","✦","✧"],correct:1,points:3},
+  {id:4,category:"pattern",difficulty:"medium",question:"◆ ◇ ◆ ◆ ◇ ◆ ◆ ◆ ◇ ?",options:["◆","◇","○","●"],correct:1,points:5},
+  {id:5,category:"pattern",difficulty:"hard",question:"◯ ● ◯ ◯ ● ◯ ◯ ◯ ● ?",options:["◯","●","■","◆"],correct:1,points:8},
+
+  // Numerical Reasoning
+  {id:6,category:"number",difficulty:"medium",question:"2, 6, 12, 20, 30, ?",options:["40","42","36","35"],correct:0,points:5},
+  {id:7,category:"number",difficulty:"hard",question:"1, 1, 2, 6, 24, 120, ?",options:["720","7200","144","600"],correct:0,points:8},
+  {id:8,category:"number",difficulty:"easy",question:"5, 10, 15, 20, ?",options:["25","30","24","22"],correct:0,points:3},
+  {id:9,category:"number",difficulty:"medium",question:"3, 9, 27, 81, ?",options:["162","243","324","256"],correct:1,points:5},
+  {id:10,category:"number",difficulty:"hard",question:"2,3,5,8,12,17, ?",options:["21","23","22","24"],correct:1,points:8},
+
+  // Logical Reasoning
+  {id:11,category:"logic",difficulty:"easy",question:"All cats are animals. Some animals are dogs. Can we conclude some cats are dogs?",options:["Yes","No","Cannot Determine","All"],correct:2,points:3},
+  {id:12,category:"logic",difficulty:"medium",question:"If all roses are flowers and some flowers fade quickly, can some roses fade quickly?",options:["Yes","No","Cannot Determine","All"],correct:2,points:5},
+  {id:13,category:"logic",difficulty:"hard",question:"Statement: All A are B. Some B are C. Conclusion: Some C are A. Is it valid?",options:["Yes","No","Cannot Determine","All"],correct:2,points:8},
+  {id:14,category:"logic",difficulty:"medium",question:"If the first two statements are true, is the final statement true?\n1. All pencils are yellow.\n2. This is a pencil.\nStatement: This is yellow.",options:["Yes","No","Cannot Determine","All"],correct:0,points:5},
+  {id:15,category:"logic",difficulty:"easy",question:"If today is Monday, then tomorrow is Tuesday. Today is Monday. What day is tomorrow?",options:["Monday","Tuesday","Wednesday","Cannot Determine"],correct:1,points:3},
+
+  // Spatial Reasoning
+  {id:16,category:"spatial",difficulty:"medium",question:"If you fold this shape: ┌─┐\n│ │\n└─┘ What 3D shape forms?",options:["Cube","Pyramid","Cylinder","Cone"],correct:0,points:5},
+  {id:17,category:"spatial",difficulty:"hard",question:"Which net folds into a cube? (Imagine a T-shaped net)",options:["Option A","Option B","Option C","Option D"],correct:0,points:8},
+  {id:18,category:"spatial",difficulty:"easy",question:"Which object is symmetrical?",options:["◯","▶","▭","△"],correct:0,points:3},
+  {id:19,category:"spatial",difficulty:"medium",question:"If you rotate L-shape 90° clockwise, which orientation results?",options:["┐","┘","└","┌"],correct:1,points:5},
+  {id:20,category:"spatial",difficulty:"hard",question:"Imagine a cube painted on all sides and then cut into 27 cubes. How many cubes have exactly 2 painted faces?",options:["12","8","6","24"],correct:0,points:8},
+
+  // Verbal Analogies
+  {id:21,category:"verbal",difficulty:"easy",question:"Hot is to Cold as Fast is to ?",options:["Slow","Quick","Warm","Cool"],correct:0,points:3},
+  {id:22,category:"verbal",difficulty:"medium",question:"Book is to Reading as Fork is to ?",options:["Drawing","Writing","Eating","Cooking"],correct:2,points:5},
+  {id:23,category:"verbal",difficulty:"hard",question:"Glove is to Hand as Sock is to ?",options:["Foot","Leg","Toe","Ankle"],correct:0,points:8},
+  {id:24,category:"verbal",difficulty:"medium",question:"Puppy is to Dog as Kitten is to ?",options:["Cat","Lion","Tiger","Cubs"],correct:0,points:5},
+  {id:25,category:"verbal",difficulty:"hard",question:"King is to Queen as Man is to ?",options:["Woman","Prince","Father","Brother"],correct:0,points:8},
+];
+
+// ----------------- SHUFFLE QUESTIONS -----------------
+function shuffleArray(array){
+  for(let i=array.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [array[i],array[j]]=[array[j],array[i]];
+  }
+  return array;
+}
+
+let quizQuestions=[];
+let currentQ=0;
+let score=0;
+let selectedOption=null;
+let timer;
+let timeLeft=1200; // 20 min
+let startTime, endTime;
+
+// ----------------- ELEMENTS -----------------
+const welcomeEl = document.getElementById("welcome");
+const startBtn = document.getElementById("start-btn");
+const quizEl = document.getElementById("quiz");
+const questionNumberEl = document.getElementById("question-number");
+const questionTextEl = document.getElementById("question-text");
+const optionsEl = document.querySelector(".options");
+const nextBtn = document.getElementById("next-btn");
+const progressEl = document.getElementById("progress");
+const timerEl = document.getElementById("timer");
+
+const resultsEl = document.getElementById("results");
+const iqScoreEl = document.getElementById("iq-score");
+const iqLabelEl = document.getElementById("iq-label");
+const barChartEl = document.querySelector(".bar-chart");
+const percentileEl = document.getElementById("percentile");
+const timeTakenEl = document.getElementById("time-taken");
+const correctCountEl = document.getElementById("correct-count");
+const interpretationEl = document.getElementById("interpretation");
+const retakeBtn = document.getElementById("retake-btn");
+
+// ----------------- TIMER -----------------
+function startTimer(){
+  startTime = new Date();
+  timer = setInterval(()=>{
+    timeLeft--;
+    let minutes=Math.floor(timeLeft/60);
+    let seconds=timeLeft%60;
+    timerEl.textContent = `${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+    if(timeLeft<=300) timerEl.style.color="orange";
+    if(timeLeft<=60) { timerEl.style.color="red"; timerEl.style.animation="pulse 1s infinite"; }
+    if(timeLeft<=0){ clearInterval(timer); submitTest(); }
+  },1000);
+}
+
+// ----------------- SOUND -----------------
+const audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+function playClick(){ const o=audioCtx.createOscillator(); o.type='square'; o.frequency.value=600; o.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+0.05);}
+function playWhoosh(){ const o=audioCtx.createOscillator(); o.type='sine'; o.frequency.value=300; o.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+0.2);}
+
+// ----------------- RENDER QUESTION -----------------
+function renderQuestion(){
+  selectedOption=null;
+  nextBtn.style.display="none";
+  const q = quizQuestions[currentQ];
+  questionNumberEl.textContent = `Question ${currentQ+1} of ${quizQuestions.length}`;
+  questionTextEl.textContent = q.question;
+  optionsEl.innerHTML="";
+  q.options.forEach((opt,i)=>{
+    const div=document.createElement("div");
+    div.className="option fade-in";
+    div.textContent = opt;
+    div.addEventListener("click", ()=>{
+      playClick();
+      selectedOption=i;
+      Array.from(optionsEl.children).forEach(c=>c.classList.remove("selected"));
+      div.classList.add("selected");
+      nextBtn.style.display="block";
+    });
+    optionsEl.appendChild(div);
+  });
+  progressEl.style.width = `${((currentQ)/quizQuestions.length)*100}%`;
+}
+
+// ----------------- NEXT QUESTION -----------------
+nextBtn.addEventListener("click", ()=>{
+  playWhoosh();
+  const q = quizQuestions[currentQ];
+  if(selectedOption===q.correct) score+=q.points;
+  currentQ++;
+  if(currentQ<quizQuestions.length) renderQuestion();
+  else submitTest();
+});
+
+// ----------------- SUBMIT & RESULTS -----------------
+function submitTest(){
+  clearInterval(timer);
+  endTime = new Date();
+  const timeTaken = Math.floor((endTime-startTime)/1000);
+  let timeBonus = timeTaken<600 ? Math.floor((600-timeTaken)/60) : 0;
+  let finalScore = score + timeBonus + (Math.floor(Math.random()*7)-3);
+  if(finalScore>145) finalScore=145; if(finalScore<70) finalScore=70;
+
+  // IQ Label
+  let label="";
+  if(finalScore>=145) label="Exceptionally Gifted";
+  else if(finalScore>=130) label="Gifted";
+  else if(finalScore>=120) label="Superior";
+  else if(finalScore>=110) label="High Average";
+  else if(finalScore>=90) label="Average";
+  else if(finalScore>=80) label="Low Average";
+  else label="Borderline";
+
+  // Category breakdown
+  const categoryScores = {pattern:0,number:0,logic:0,spatial:0,verbal:0};
+  quizQuestions.forEach((q,i)=>{
+    if(selectedOption===q.correct) categoryScores[q.category]+=q.points;
+  });
+
+  welcomeEl.style.display="none";
+  quizEl.style.display="none";
+  resultsEl.style.display="block";
+
+  // Animate IQ score
+  let displayScore=0;
+  const iqInterval = setInterval(()=>{
+    if(displayScore>=finalScore){ clearInterval(iqInterval); return;}
+    displayScore++; iqScoreEl.textContent=displayScore;
+  },20);
+  iqLabelEl.textContent=label;
+
+  // Bar chart
+  barChartEl.innerHTML="";
+  for(const cat in categoryScores){
+    const bar=document.createElement("div");
+    bar.className="bar";
+    bar.style.height=`${(categoryScores[cat]/(8*5))*100}%`;
+    const span=document.createElement("span");
+    span.textContent=cat;
+    bar.appendChild(span);
+    barChartEl.appendChild(bar);
+  }
+
+  percentileEl.textContent=`You scored higher than ${Math.floor((finalScore-70)/(145-70)*100)}% of people.`;
+  timeTakenEl.textContent=`Time taken: ${Math.floor(timeTaken/60)}m ${timeTaken%60}s`;
+  correctCountEl.textContent = `Correct answers: ${quizQuestions.filter((q, i) => selectedOption === q.correct).length}/${quizQuestions.length}`;
+
+  // Interpretation paragraph
+  let interpretation="";
+  if(finalScore>=145) interpretation="Your cognitive abilities are extremely high. Exceptional reasoning, problem-solving, and analytical skills.";
+  else if(finalScore>=130) interpretation="You are gifted with above-average intelligence and strong problem-solving skills.";
+  else if(finalScore>=120) interpretation="You have superior intelligence and excellent reasoning capabilities.";
+  else if(finalScore>=110) interpretation="High average intelligence. Good analytical and problem-solving skills.";
+  else if(finalScore>=90) interpretation="Average intelligence. Reasonable problem-solving and comprehension abilities.";
+  else if(finalScore>=80) interpretation="Low average intelligence. You may need extra effort in complex reasoning tasks.";
+  else interpretation="Borderline intelligence. Difficulties with reasoning and analytical tasks are expected.";
+  interpretationEl.textContent = interpretation;
+
+  // Draw Bell Curve SVG
+  const svg = document.getElementById("bell-curve");
+  const w = svg.clientWidth, h=svg.clientHeight;
+  svg.innerHTML = '';
+  const ns="http://www.w3.org/2000/svg";
+
+  // Draw curve
+  const path = document.createElementNS(ns,"path");
+  const mean=110, sd=15;
+  let d="";
+  for(let x=0;x<w;x++){
+    let z=(x/w*200)-100;
+    let y = Math.exp(-Math.pow(z- (finalScore-mean),2)/(2*sd*sd));
+    let sy = h-(y*h*3); // scale
+    if(x===0) d+=`M${x},${sy}`; else d+=` L${x},${sy}`;
+  }
+  path.setAttribute("d",d);
+  path.setAttribute("stroke","#4fc3f7");
+  path.setAttribute("stroke-width","3");
+  path.setAttribute("fill","none");
+  svg.appendChild(path);
+
+  // Store result in localStorage
+  localStorage.setItem("lastIQResult", JSON.stringify({
+    score: finalScore,
+    label: label,
+    timeTaken: `${Math.floor(timeTaken/60)}m ${timeTaken%60}s`,
+    correct: quizQuestions.filter((q,i)=>selectedOption===q.correct).length
+  }));
+}
+
+// ----------------- START TEST -----------------
+startBtn.addEventListener("click", ()=>{
+  quizQuestions = shuffleArray([...questions]);
+  welcomeEl.style.display="none";
+  quizEl.style.display="block";
+  currentQ=0;
+  score=0;
+  timeLeft=1200;
+  timerEl.style.color="#fff";
+  timerEl.style.animation="";
+  renderQuestion();
+  startTimer();
+});
+
+// ----------------- RETAKE TEST -----------------
+retakeBtn.addEventListener("click", ()=>{
+  resultsEl.style.display="none";
+  welcomeEl.style.display="block";
+  timerEl.textContent="20:00";
+});
+
+// ----------------- LOCALSTORAGE LAST RESULT -----------------
+const lastResult = JSON.parse(localStorage.getItem("lastIQResult"));
+if(lastResult){
+  const viewLastBtn = document.createElement("button");
+  viewLastBtn.textContent="View Last Result";
+  viewLastBtn.style.marginTop="1rem";
+  viewLastBtn.addEventListener("click", ()=>{
+    welcomeEl.style.display="none";
+    resultsEl.style.display="block";
+    iqScoreEl.textContent=lastResult.score;
+    iqLabelEl.textContent=lastResult.label;
+    correctCountEl.textContent=`Correct answers: ${lastResult.correct}/25`;
+    timeTakenEl.textContent=`Time taken: ${lastResult.timeTaken}`;
+  });
+  welcomeEl.appendChild(viewLastBtn);
+}
+</script>
+</body>
+</html>

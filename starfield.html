@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>XP Starfield Screensaver Enhanced</title>
+<style>
+    html, body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: black;
+        height: 100%;
+        font-family: sans-serif;
+        color: white;
+    }
+    #controls {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        background: rgba(0,0,0,0.6);
+        padding: 12px;
+        border-radius: 10px;
+        z-index: 100;
+    }
+    #controls label {
+        display: block;
+        margin: 5px 0;
+    }
+    input[type=range], input[type=color] {
+        width: 150px;
+    }
+</style>
+</head>
+<body>
+<canvas id="starfield"></canvas>
+
+<div id="controls">
+    <label>Speed: <span id="speedVal">2</span>
+        <input type="range" id="speed" min="0.1" max="10" step="0.1" value="2">
+    </label>
+    <label>Density: <span id="densityVal">300</span>
+        <input type="range" id="density" min="50" max="1000" value="300">
+    </label>
+    <label>Color Count: <span id="colorCountVal">0</span>
+        <input type="range" id="colorCount" min="0" max="10" value="0">
+    </label>
+</div>
+
+<script>
+const canvas = document.getElementById('starfield');
+const ctx = canvas.getContext('2d');
+
+let width = canvas.width = window.innerWidth;
+let height = canvas.height = window.innerHeight;
+let centerX = width / 2;
+let centerY = height / 2;
+
+let speed = parseFloat(document.getElementById('speed').value);
+let density = parseInt(document.getElementById('density').value);
+let colorCount = parseInt(document.getElementById('colorCount').value);
+
+const stars = [];
+const baseColors = [
+    '#ffffff','#ff0000','#00ff00','#0000ff','#ffff00',
+    '#00ffff','#ff00ff','#ff8800','#88ff00','#0088ff'
+];
+
+function initStars() {
+    stars.length = 0;
+    for (let i = 0; i < density; i++) {
+        const colorIndex = colorCount === 0 ? 0 : Math.floor(Math.random() * Math.min(colorCount, baseColors.length));
+        stars.push({
+            x: Math.random() * width - centerX,
+            y: Math.random() * height - centerY,
+            z: Math.random() * width,
+            color: baseColors[colorIndex]
+        });
+    }
+}
+
+function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    centerX = width / 2;
+    centerY = height / 2;
+    initStars();
+}
+
+window.addEventListener('resize', resize);
+
+function draw() {
+    // Fade effect for trails
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(0, 0, width, height);
+
+    for (let star of stars) {
+        star.z -= speed;
+        if (star.z <= 0) {
+            star.x = Math.random() * width - centerX;
+            star.y = Math.random() * height - centerY;
+            star.z = width;
+            const colorIndex = colorCount === 0 ? 0 : Math.floor(Math.random() * Math.min(colorCount, baseColors.length));
+            star.color = baseColors[colorIndex];
+        }
+
+        const k = 128.0 / star.z;
+        const x = star.x * k + centerX;
+        const y = star.y * k + centerY;
+
+        if (x >= 0 && x < width && y >= 0 && y < height) {
+            const size = (1 - star.z / width) * 3;
+            ctx.fillStyle = star.color;
+            ctx.fillRect(x, y, size, size);
+        }
+    }
+
+    requestAnimationFrame(draw);
+}
+
+// Initialize
+initStars();
+draw();
+
+// Controls
+document.getElementById('speed').addEventListener('input', (e) => {
+    speed = parseFloat(e.target.value);
+    document.getElementById('speedVal').innerText = speed;
+});
+
+document.getElementById('density').addEventListener('input', (e) => {
+    density = parseInt(e.target.value);
+    document.getElementById('densityVal').innerText = density;
+    initStars();
+});
+
+document.getElementById('colorCount').addEventListener('input', (e) => {
+    colorCount = parseInt(e.target.value);
+    document.getElementById('colorCountVal').innerText = colorCount;
+    initStars();
+});
+</script>
+</body>
+</html>
