@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>XP Pipes Screensaver Enhanced 3D</title>
+<style>
+    html, body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: black;
+        height: 100%;
+        font-family: sans-serif;
+        color: white;
+    }
+    #controls {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        background: rgba(0,0,0,0.6);
+        padding: 12px;
+        border-radius: 10px;
+        z-index: 100;
+    }
+    #controls label {
+        display: block;
+        margin: 5px 0;
+    }
+    input[type=range] {
+        width: 150px;
+    }
+</style>
+</head>
+<body>
+<canvas id="pipesCanvas"></canvas>
+
+<div id="controls">
+    <label>Speed: <span id="speedVal">2</span>
+        <input type="range" id="speed" min="0.5" max="10" step="0.1" value="2">
+    </label>
+    <label>Pipe Size: <span id="sizeVal">30</span>
+        <input type="range" id="size" min="10" max="80" value="30">
+    </label>
+    <label>Number of Colors: <span id="colorCountVal">5</span>
+        <input type="range" id="colorCount" min="1" max="10" value="5">
+    </label>
+</div>
+
+<script>
+const canvas = document.getElementById('pipesCanvas');
+const ctx = canvas.getContext('2d');
+
+let width = canvas.width = window.innerWidth;
+let height = canvas.height = window.innerHeight;
+
+let speed = parseFloat(document.getElementById('speed').value);
+let pipeSize = parseInt(document.getElementById('size').value);
+let colorCount = parseInt(document.getElementById('colorCount').value);
+
+const baseColors = ['#ff0000','#00ff00','#0000ff','#ffff00','#00ffff','#ff00ff','#ff8800','#88ff00','#0088ff','#ffffff'];
+const directions = [
+    {x:1,y:0},{x:-1,y:0},{x:0,y:1},{x:0,y:-1}
+];
+
+const gridCols = () => Math.ceil(width / pipeSize);
+const gridRows = () => Math.ceil(height / pipeSize);
+const pipes = [];
+
+window.addEventListener('resize', ()=>{
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    initPipes();
+});
+
+// Helper
+function getRandomColor() {
+    return baseColors[Math.floor(Math.random() * Math.min(colorCount, baseColors.length))];
+}
+
+class Pipe {
+    constructor(x, y, dir) {
+        this.x = x;
+        this.y = y;
+        this.dir = dir;
+        this.progress = 0;
+        this.color = getRandomColor();
+    }
+
+    move() {
+        this.progress += speed;
+        if (this.progress >= pipeSize) {
+            this.x += this.dir.x;
+            this.y += this.dir.y;
+            this.progress = 0;
+
+            // Pick new direction avoiding backward move
+            const newDirs = directions.filter(d => d.x !== -this.dir.x || d.y !== -this.dir.y);
+            this.dir = newDirs[Math.floor(Math.random() * newDirs.length)];
+        }
+    }
+
+    draw() {
+        const cx = this.x * pipeSize + pipeSize/2;
+        const cy = this.y * pipeSize + pipeSize/2;
+        const ex = cx + this.dir.x * this.progress;
+        const ey = cy + this.dir.y * this.progress;
+
+        // Draw 3D pipe by shading edges
+        ctx.strokeStyle = this.color;
+        ctx.lineWidth = pipeSize;
+        ctx.lineCap = "round";
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        // Draw simple shading to mimic depth
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+        ctx.lineWidth = pipeSize/5;
+        ctx.beginPath();
+        ctx.moveTo(cx + this.dir.y * pipeSize/8, cy - this.dir.x * pipeSize/8);
+        ctx.lineTo(ex + this.dir.y * pipeSize/8, ey - this.dir.x * pipeSize/8);
+        ctx.stroke();
+    }
+}
+
+function initPipes() {
+    pipes.length = 0;
+    for (let i = 0; i < 30; i++) {
+        const x = Math.floor(Math.random() * gridCols());
+        const y = Math.floor(Math.random() * gridRows());
+        const dir = directions[Math.floor(Math.random() * directions.length)];
+        pipes.push(new Pipe(x, y, dir));
+    }
+}
+
+function draw() {
+    // Fading effect
+    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    ctx.fillRect(0,0,width,height);
+
+    for (let pipe of pipes) {
+        pipe.move();
+        pipe.draw();
+    }
+
+    requestAnimationFrame(draw);
+}
+
+// Controls
+document.getElementById('speed').addEventListener('input',(e)=>{
+    speed = parseFloat(e.target.value);
+    document.getElementById('speedVal').innerText = speed;
+});
+document.getElementById('size').addEventListener('input',(e)=>{
+    pipeSize = parseInt(e.target.value);
+    document.getElementById('sizeVal').innerText = pipeSize;
+    initPipes();
+});
+document.getElementById('colorCount').addEventListener('input',(e)=>{
+    colorCount = parseInt(e.target.value);
+    document.getElementById('colorCountVal').innerText = colorCount;
+    initPipes();
+});
+
+// Start
+initPipes();
+draw();
+</script>
+</body>
+</html>

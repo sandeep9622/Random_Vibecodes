@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Matrix Digital Rain</title>
+<style>
+    html, body {
+        margin: 0;
+        padding: 0;
+        background: black;
+        overflow: hidden;
+        height: 100%;
+        font-family: monospace;
+        color: #00ff00;
+    }
+    #controls {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        background: rgba(0,0,0,0.6);
+        padding: 12px;
+        border-radius: 10px;
+        z-index: 100;
+    }
+    #controls label {
+        display: block;
+        margin: 5px 0;
+    }
+    input[type=range], input[type=color] {
+        width: 150px;
+    }
+</style>
+</head>
+<body>
+<canvas id="matrixCanvas"></canvas>
+
+<div id="controls">
+    <label>Speed: <span id="speedVal">4</span>
+        <input type="range" id="speed" min="1" max="20" value="4">
+    </label>
+    <label>Font Size: <span id="fontSizeVal">16</span>
+        <input type="range" id="fontSize" min="8" max="32" value="16">
+    </label>
+    <label>Color:
+        <input type="color" id="color" value="#00ff00">
+    </label>
+</div>
+
+<script>
+const canvas = document.getElementById('matrixCanvas');
+const ctx = canvas.getContext('2d');
+
+let width = canvas.width = window.innerWidth;
+let height = canvas.height = window.innerHeight;
+
+let speed = parseInt(document.getElementById('speed').value);
+let fontSize = parseInt(document.getElementById('fontSize').value);
+let color = document.getElementById('color').value;
+
+const columns = Math.floor(width / fontSize);
+const drops = new Array(columns).fill(0);
+
+// Handle resize
+window.addEventListener('resize', () => {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    initDrops();
+});
+
+function initDrops() {
+    for (let i = 0; i < columns; i++) drops[i] = Math.random() * height / fontSize;
+}
+
+// Characters to display
+const chars = 'アァカサタナハマヤャラワガザダバパイィキシチニヒミリヰギジヂビピウゥクスツヌフムユュルグズヅブプエェケセテネヘメレヱゲゼデベペオォコソトノホモヨョロヲゴゾドボポ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+function draw() {
+    // Fade effect
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    ctx.fillRect(0,0,width,height);
+
+    ctx.fillStyle = color;
+    ctx.font = `${fontSize}px monospace`;
+
+    for (let i = 0; i < drops.length; i++) {
+        const text = chars.charAt(Math.floor(Math.random() * chars.length));
+        ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+
+        drops[i] += 1;
+        if (drops[i] * fontSize > height && Math.random() > 0.975) {
+            drops[i] = 0;
+        }
+    }
+
+    requestAnimationFrame(draw);
+}
+
+// Controls
+document.getElementById('speed').addEventListener('input', (e) => {
+    speed = parseInt(e.target.value);
+    document.getElementById('speedVal').innerText = speed;
+});
+document.getElementById('fontSize').addEventListener('input', (e) => {
+    fontSize = parseInt(e.target.value);
+    document.getElementById('fontSizeVal').innerText = fontSize;
+    initDrops();
+});
+document.getElementById('color').addEventListener('input', (e) => {
+    color = e.target.value;
+});
+
+// Initialize
+initDrops();
+draw();
+</script>
+</body>
+</html>
